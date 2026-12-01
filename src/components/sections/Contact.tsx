@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { ContactFormData } from "../../types";
@@ -10,6 +10,21 @@ const Contact = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const formToken = useRef("");
+  const honeypotRef = useRef<HTMLInputElement>(null);
+
+  // Signed timestamp from the server; bots that POST directly won't have it
+  const loadToken = () =>
+    fetch("/api/contact", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        formToken.current = d.token || "";
+      })
+      .catch(() => {});
+
+  useEffect(() => {
+    loadToken();
+  }, []);
 
   const {
     register,
@@ -32,6 +47,8 @@ const Contact = () => {
           name: data.name,
           email: data.email,
           message: data.message,
+          website: honeypotRef.current?.value || "",
+          token: formToken.current,
         }),
       });
 
@@ -43,6 +60,7 @@ const Contact = () => {
 
       setSubmitSuccess(true);
       reset();
+      loadToken(); // fresh token for "Send Another Message"
 
       setTimeout(() => {
         setSubmitSuccess(false);
@@ -175,6 +193,21 @@ const Contact = () => {
               </motion.div>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                {/* Honeypot: hidden from people, bots fill it in */}
+                <div
+                  aria-hidden="true"
+                  style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+                >
+                  <label htmlFor="website">Website</label>
+                  <input
+                    type="text"
+                    id="website"
+                    name="website"
+                    ref={honeypotRef}
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
                 <div>
                   <label htmlFor="name" className="block text-gray-300 mb-2">
                     Name/Company
